@@ -718,7 +718,9 @@
     <h2 style="margin:0; font-size:1.1rem;">メニュー &amp; ルール</h2>
     <button class="btn btn-outline" id="btnCloseDrawer" style="width:auto; padding:6px 12px; font-size:0.82rem;">閉じる</button>
   </div>
-  <button class="btn btn-navy" id="btnGoHome" style="margin-bottom:16px;">🏠 ホーム画面に戻る</button>
+  <button class="btn btn-navy" id="btnGoHome" style="margin-bottom:10px;">🏠 ホームに戻る（ロビーへ）</button>
+  <button class="btn btn-outline" id="btnLeaveRoom" style="margin-bottom:10px;">🚪 この部屋から抜ける</button>
+  <button class="btn btn-pink" id="btnCloseTable" style="margin-bottom:16px; display:none;">🗑 ログアウト（卓を閉じる）</button>
   <h3 style="margin:0 0 8px; font-size:0.95rem;">📖 ルール説明</h3>
   <ul class="text-sm" style="padding-left:18px; line-height:1.65; color:#334155;">
     <li><strong>ヒトトイロ（シンク）</strong>：全15色から除外色を抜いた同じ手札を使います。親はジャンルから連想する言葉を自由に宣言します。</li>
@@ -879,22 +881,29 @@ function closeDrawer() { $('drawerBackdrop').classList.remove('open'); $('drawer
 $('btnCloseDrawer').addEventListener('click', closeDrawer);
 $('drawerBackdrop').addEventListener('click', closeDrawer);
 
-$('btnGoHome').addEventListener('click', () => {
+$('btnGoHome').addEventListener('click', async () => {
+  closeDrawer();
+  if (!state.roomCode || !state.roomData || !db) { showScreen('screenHome'); return; }
+  if (state.roomData.phase === 'lobby') { showToast('すでにロビー画面です'); return; }
+  if (!confirm('今のゲームを放棄してロビー（メニュー選択画面）に戻りますか？')) return;
+  state.selectedCardId = null;
+  await db.collection('iro_rooms').doc(state.roomCode).update({ phase:'lobby', currentRound:0, rounds:[], revealedCount:0, currentTopic:'', currentGenre:'', topicChoices:[], updatedAt:Date.now() });
+  showToast('ロビーに戻りました');
+});
+$('btnLeaveRoom').addEventListener('click', () => {
   closeDrawer();
   if (state.unsubscribe) { state.unsubscribe(); state.unsubscribe = null; }
-  state.roomCode = null;
-  state.roomData = null;
+  state.roomCode = null; state.roomData = null;
   const savedRoom = localStorage.getItem(SESSION_ROOM_KEY);
-  if (savedRoom) {
-    $('resumeBox').classList.remove('hidden');
-    $('btnResumeGuest').textContent = `ルーム ${savedRoom} に再度入る`;
-    $('btnResumeGuest').dataset.room = savedRoom;
-    $('btnResumeMaster').dataset.room = savedRoom;
-  }
-  const url = new URL(location.href);
-  url.searchParams.delete('room');
-  history.replaceState(null, '', url.toString());
+  if (savedRoom) { $('resumeBox').classList.remove('hidden'); $('btnResumeGuest').textContent = `ルーム ${savedRoom} に再度入る`; $('btnResumeGuest').dataset.room = savedRoom; $('btnResumeMaster').dataset.room = savedRoom; }
+  const url = new URL(location.href); url.searchParams.delete('room'); history.replaceState(null,'',url.toString());
   showScreen('screenHome');
+});
+$('btnCloseTable').addEventListener('click', async () => {
+  if (!state.isHost || !state.roomCode || !db) return;
+  if (!confirm('卓を閉じて全員を最初の画面に戻しますか？')) return;
+  closeDrawer();
+  await db.collection('iro_rooms').doc(state.roomCode).delete();
 });
 
 async function refreshRoom() {
@@ -1042,7 +1051,12 @@ $('btnResumeGuest').addEventListener('click', () => joinRoomByCode($('btnResumeG
 function subscribeRoom(code) {
   if (state.unsubscribe) state.unsubscribe();
   state.unsubscribe = db.collection('iro_rooms').doc(code).onSnapshot(snap => {
-    if (!snap.exists) return;
+    if (!snap.exists) {
+      if (state.unsubscribe) { state.unsubscribe(); state.unsubscribe = null; }
+      state.roomCode = null; state.roomData = null;
+      localStorage.removeItem(SESSION_ROOM_KEY); sessionStorage.removeItem(SESSION_ROOM_KEY);
+      $('resumeBox').classList.add('hidden'); showScreen('screenHome'); showToast('卓が閉じられました'); return;
+    }
     state.roomData = snap.data();
     state.isHost = (state.roomData.hostId === state.playerId);
     renderRoom();
@@ -1066,6 +1080,7 @@ function subscribeRoom(code) {
 function renderRoom() {
   const r = state.roomData;
   if (!r) return;
+  $('btnCloseTable').style.display = state.isHost ? 'inline-flex' : 'none';
 
   if (r.phase === 'lobby') {
     showScreen('screenLobby');
