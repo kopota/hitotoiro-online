@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ヒトトイロ & ヒトトカタチ オンライン</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="topics.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --navy: #1e293b;
+      --navy-dark: #0f172a;
+      --pink: #e11d63;
+      --pink-hover: #be123c;
+      --line-green: #06c755;
+      --yellow-bg: #fffbeb;
+      --yellow-border: #f59e0b;
+      --blue-box-bg: #eff6ff;
+      --blue-box-border: #bfdbfe;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 48px;
+    }
+
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 14px 14px 40px;
+    }
+
+    .tagline {
+      text-align: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #334155;
+      margin: 4px 0 14px;
+      line-height: 1.45;
+    }
+
+    /* カード共通 */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 20px 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    }
+
+    /* ホームタイトル */
+    .app-title {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 1.35rem;
+      font-weight: 900;
+      color: var(--navy-dark);
+      margin: 0 0 18px;
+      letter-spacing: -0.02em;
+    }
+
+    label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--navy-dark);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"], input[type="password"], select {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      font-size: 1rem;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+    input[type="text"]:focus, input[type="password"]:focus, select:focus {
+      border-color: var(--pink);
+    }
+
+    /* ボタン */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      padding: 14px 16px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.08s, opacity 0.15s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-pink { background: var(--pink); color: #fff; }
+    .btn-navy { background: var(--navy); color: #fff; }
+    .btn-line { background: var(--line-green); color: #fff; }
+    .btn-outline {
+      background: #fff;
+      color: var(--navy-dark);
+      border: 1.5px solid #cbd5e1;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 20px 0 18px;
+    }
+
+    /* 4桁コード入室横並び */
+    .code-row {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+    .code-input {
+      flex: 1;
+      text-align: center;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      font-size: 1.1rem;
+    }
+    .code-row .btn-navy {
+      width: 96px;
+      flex-shrink: 0;
+    }
+
+    /* 前回の部屋ボックス */
+    .resume-box {
+      margin-top: 18px;
+      background: var(--blue-box-bg);
+      border: 1.5px solid var(--blue-box-border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .resume-title {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #1d4ed8;
+      margin: 0 0 10px;
+    }
+    .resume-box .btn + .btn {
+      margin-top: 10px;
+    }
+
+    .status-foot {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 14px;
+      font-weight: 600;
+    }
+
+    /* ダークネイビーの上部ルームバー（ロビー／プレイ共通） */
+    .room-topbar {
+      background: var(--navy);
+      color: #fff;
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+    }
+    .room-topbar-left .room-label {
+      font-size: 1.25rem;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+    }
+    .room-topbar-left .room-code-num {
+      color: #facc15;
+    }
+    .room-topbar-left .room-phase {
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      margin-top: 2px;
+      font-weight: 600;
+    }
+    .room-topbar-right {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .topbar-btn {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .topbar-btn:active { transform: scale(0.95); }
+    .topbar-menu-btn {
+      width: 38px;
+      height: 36px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+    }
+
+    /* 黄色破線の招待カード */
+    .invite-card {
+      background: var(--yellow-bg);
+      border: 2px dashed var(--yellow-border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .invite-heading {
+      font-size: 0.96rem;
+      font-weight: 900;
+      color: #92400e;
+      margin: 0 0 12px;
+    }
+    .invite-grid {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .qr-wrap {
+      background: #fff;
+      border: 1px solid #fde68a;
+      border-radius: 12px;
+      padding: 8px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    #qrContainer img, #qrContainer canvas {
+      display: block;
+      margin: 0 auto;
+    }
+    .qr-caption {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+    .invite-actions {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .invite-url-box {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.72rem;
+      color: #334155;
+      word-break: break-all;
+      line-height: 1.3;
+    }
+    .invite-actions .btn {
+      padding: 10px 10px;
+      font-size: 0.88rem;
+      border-radius: 10px;
+    }
+
+    /* 参加メンバーリスト */
+    .member-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 8px;
+      background: #fff;
+    }
+    .member-name {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 0.96rem;
+    }
+    .member-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--pink);
+      display: inline-block;
+    }
+    .member-dot.done { background: #16a34a; }
+    .master-pill {
+      background: #fef3c7;
+      color: #b45309;
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    /* 2列設定グリッド */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 14px 0 16px;
+    }
+    .settings-grid label {
+      font-size: 0.8rem;
+      margin-bottom: 4px;
+    }
+    .settings-grid select {
+      padding: 10px 10px;
+      font-size: 0.9rem;
+    }
+
+    /* 除外チップ＆手札 */
+    .excluded-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .excluded-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      border: 1px dashed #94a3b8;
+      font-size: 0.76rem;
+      color: #475569;
+    }
+    .excluded-dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 4px;
+      border: 1px solid rgba(0,0,0,0.2);
+      display: inline-block;
+    }
+    .hand-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .choice-card {
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 8px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      min-height: 88px;
+    }
+    .choice-card.selected {
+      border-color: var(--pink);
+      background: #fff1f2;
+      box-shadow: 0 0 0 2px rgba(225,29,99,0.2);
+    }
+    .choice-card.used {
+      opacity: 0.28;
+      pointer-events: none;
+      filter: grayscale(0.7);
+    }
+    .color-swatch {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      border: 1px solid rgba(15,23,42,0.18);
+    }
+    .choice-label { font-size: 0.82rem; font-weight: 800; text-align: center; }
+
+    .topic-banner {
+      background: linear-gradient(135deg, var(--navy), #334155);
+      color: #fff;
+      border-radius: 16px;
+      padding: 18px 14px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    .topic-banner .sub { font-size: 0.78rem; color: #cbd5e1; margin-bottom: 4px; font-weight: 700; }
+    .topic-banner .main { font-size: 1.55rem; font-weight: 900; }
+
+    .reveal-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .reveal-item {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      min-width: 78px;
+      text-align: center;
+      background: #f8fafc;
+    }
+    .reveal-name { font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; font-weight: 700; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 800;
+    }
+    .badge-green { background: #dcfce7; color: #166534; }
+    .badge-red { background: #fee2e2; color: #991b1b; }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+
+    /* スライドメニュー & モーダル */
+    .drawer-backdrop, .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.52);
+      z-index: 200;
+      display: none;
+    }
+    .drawer-backdrop.open { display: block; }
+    .modal-backdrop.open { display: flex; align-items: center; justify-content: center; padding: 16px; }
+
+    .drawer-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(86vw, 330px);
+      background: #fff;
+      z-index: 210;
+      padding: 20px 18px;
+      overflow-y: auto;
+      transform: translateX(100%);
+      transition: transform 0.22s ease;
+    }
+    .drawer-panel.open { transform: translateX(0); }
+
+    .modal-box {
+      background: #fff;
+      border-radius: 18px;
+      max-width: 380px;
+      width: 100%;
+      padding: 20px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--navy-dark);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      z-index: 300;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+
+    .hidden { display: none !important; }
+    .mt-2 { margin-top: 8px; }
+    .mt-3 { margin-top: 12px; }
+    .text-sm { font-size: 0.84rem; }
+    .text-muted { color: var(--muted); }
+    .text-center { text-align: center; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="tagline">みんなのイメージを1つに揃える<br>協力オンラインパーティーゲーム</div>
+
+  <!-- ===== 画面1：ホーム ===== -->
+  <section id="screenHome">
+    <div class="card">
+      <h1 class="app-title">🎨 ヒトトイロ！オンライン</h1>
+
+      <label for="inputName">ニックネーム</label>
+      <input type="text" id="inputName" placeholder="例：そえた" maxlength="14" style="margin-bottom:14px;">
+
+      <button class="btn btn-pink" id="btnOpenCreateModal">新しく部屋をつくる（マスター）</button>
+
+      <div class="divider"></div>
+
+      <label for="inputRoomCode">4桁のルームコードで入室</label>
+      <div class="code-row">
+        <input type="text" id="inputRoomCode" class="code-input" placeholder="1234" maxlength="4" inputmode="numeric">
+        <button class="btn btn-navy" id="btnJoinRoom">入室</button>
+      </div>
+
+      <div class="resume-box hidden" id="resumeBox">
+        <div class="resume-title">前回の部屋が残っています</div>
+        <button class="btn btn-navy" id="btnResumeGuest">ルーム ---- に再度入る</button>
+        <button class="btn btn-pink" id="btnResumeMaster">👑 マスターとして再度入る</button>
+      </div>
+
+      <div class="status-foot" id="homeStatusText">準備OK！</div>
+    </div>
+  </section>
+
+  <!-- ===== 画面2：ロビー ===== -->
+  <section id="screenLobby" class="hidden">
+    <div class="room-topbar">
+      <div class="room-topbar-left">
+        <div class="room-label">ルーム：<span class="room-code-num" id="lobbyRoomCode">----</span></div>
+        <div class="room-phase">ロビー待機中</div>
+      </div>
+      <div class="room-topbar-right">
+        <button class="topbar-btn" id="btnRefreshLobby">↻ 更新</button>
+        <button class="topbar-btn topbar-menu-btn" id="btnMenuLobby" aria-label="メニュー">≡</button>
+      </div>
+    </div>
+
+    <div class="invite-card">
+      <div class="invite-heading">🔗 友達を招待（QRコード・URL）</div>
+      <div class="invite-grid">
+        <div class="qr-wrap">
+          <div id="qrContainer"></div>
+          <div class="qr-caption">スマホで読み取り</div>
+        </div>
+        <div class="invite-actions">
+          <div class="invite-url-box" id="inviteUrlText">https://...</div>
+          <button class="btn btn-outline" id="btnCopyUrl">🔗 URLをコピー</button>
+          <button class="btn btn-line" id="btnShareLine">💬 LINE・SNSで送る</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:1.08rem; margin:0 0 12px;">参加メンバー（<span id="lobbyPlayerCount">0</span>人）</h2>
+      <div id="lobbyPlayerList"></div>
+
+      <div id="hostSettingsArea">
+        <p class="text-sm text-muted" style="margin:12px 0 4px; line-height:1.5;">
+          全員が同じ手札を持ち、順番に親がお題を出して全員一致を目指します。
+        </p>
+
+        <div class="settings-grid">
+          <div>
+            <label for="lobbyModeSelect">モード</label>
+            <select id="lobbyModeSelect">
+              <option value="iro_sync">ヒトトイロ（シンク）</option>
+              <option value="iro_select">ヒトトイロ（セレクト）</option>
+              <option value="katachi">ヒトトカタチ</option>
+            </select>
+          </div>
+          <div>
+            <label for="lobbyRoundsSelect">問題数</label>
+            <select id="lobbyRoundsSelect">
+              <option value="5" selected>5問（本家標準）</option>
+              <option value="4">4問</option>
+              <option value="3">3問（サクッと）</option>
+            </select>
+          </div>
+          <div>
+            <label for="lobbyHandSelect">手札枚数</label>
+            <select id="lobbyHandSelect">
+              <option value="10" selected>10枚（標準）</option>
+              <option value="8">8枚（易しい）</option>
+              <option value="12">12枚（難しい）</option>
+              <option value="15">全種（激ムズ）</option>
+            </select>
+          </div>
+          <div>
+            <label for="lobbyGoalSelect">クリア条件</label>
+            <select id="lobbyGoalSelect">
+              <option value="all" selected>全問一致（ガチ）</option>
+              <option value="minus1">1問ミスまでOK</option>
+              <option value="minus2">2問ミスまでOK</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="btn btn-pink" id="btnStartGame">ゲームスタート！（2人以上推奨）</button>
+      </div>
+
+      <div class="hidden text-center text-sm text-muted mt-3" id="guestWaitMsg">
+        マスターがゲームを開始するのを待っています…
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 画面3：プレイ中 ===== -->
+  <section id="screenPlay" class="hidden">
+    <div class="room-topbar">
+      <div class="room-topbar-left">
+        <div class="room-label">ルーム：<span class="room-code-num" id="playRoomCode">----</span></div>
+        <div class="room-phase" id="playTopPhase">第1問 / 5 ・ 親：-</div>
+      </div>
+      <div class="room-topbar-right">
+        <button class="topbar-btn" id="btnRefreshPlay">↻ 更新</button>
+        <button class="topbar-btn topbar-menu-btn" id="btnMenuPlay" aria-label="メニュー">≡</button>
+      </div>
+    </div>
+
+    <div class="card" style="padding:14px 16px;">
+      <div class="text-sm text-muted" style="font-weight:800;">🚫 今回除外（全員共通で使えない）</div>
+      <div class="excluded-strip" id="playExcludedList"></div>
+    </div>
+
+    <!-- 親のお題決定 -->
+    <div class="card hidden" id="cardParentPick">
+      <h2 style="font-size:1.08rem; margin:0 0 10px;">あなたが親です！お題を決めよう</h2>
+      <div id="parentSyncUI" class="hidden">
+        <div class="topic-banner">
+          <div class="sub">引いたジャンル</div>
+          <div class="main" id="syncGenreText">-</div>
+        </div>
+        <input type="text" id="inputSyncTopic" placeholder="連想する言葉を宣言（入力）" style="margin-bottom:10px;">
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-outline" id="btnRedrawGenre">引き直し</button>
+          <button class="btn btn-pink" id="btnSubmitSyncTopic">出題する</button>
+        </div>
+      </div>
+      <div id="parentChoiceUI" class="hidden">
+        <p class="text-sm text-muted" style="margin:0 0 10px;">候補から1つ選んで出題してください。</p>
+        <div id="parentChoiceButtons" style="display:grid; gap:10px;"></div>
+        <button class="btn btn-outline mt-3" id="btnRedrawChoices">お題を引き直す</button>
+      </div>
+    </div>
+
+    <!-- 待機 -->
+    <div class="card text-center hidden" id="cardWaitTopic">
+      <h3 style="margin:0 0 6px;">親（<span id="waitParentName">-</span>）がお題を選択中…</h3>
+      <p class="text-sm text-muted" style="margin:0;">決まったら自動で表示されます。</p>
+    </div>
+
+    <!-- カード選択 -->
+    <div id="areaCardSelect" class="hidden">
+      <div class="topic-banner">
+        <div class="sub" id="currentTopicSub">お題</div>
+        <div class="main" id="currentTopicMain">-</div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:0.95rem;">あなたの手札</strong>
+          <span class="badge badge-red" id="submitStatusBadge">未提出</span>
+        </div>
+        <div class="hand-grid" id="playHandGrid"></div>
+        <button class="btn btn-pink mt-3" id="btnSubmitCard" disabled>このカードで決定</button>
+      </div>
+
+      <div class="card">
+        <strong style="font-size:0.92rem;">提出状況</strong>
+        <div id="playSubmitList" class="mt-2"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 画面4：答え合わせ ===== -->
+  <section id="screenReveal" class="hidden">
+    <div class="room-topbar">
+      <div class="room-topbar-left">
+        <div class="room-label">ルーム：<span class="room-code-num" id="revealRoomCode">----</span></div>
+        <div class="room-phase">答え合わせタイム</div>
+      </div>
+      <div class="room-topbar-right">
+        <button class="topbar-btn" id="btnRefreshReveal">↻ 更新</button>
+        <button class="topbar-btn topbar-menu-btn" id="btnMenuReveal" aria-label="メニュー">≡</button>
+      </div>
+    </div>
+
+    <div class="card text-center">
+      <h2 style="margin:0 0 6px;">🎉 答え合わせ！</h2>
+      <p class="text-sm text-muted" style="margin:0 0 12px;">1問ずつオープンして確認しましょう。</p>
+      <div id="revealHostControls">
+        <button class="btn btn-pink" id="btnRevealNext">次の問題を開く</button>
+      </div>
+      <div id="revealSummaryBadge" class="mt-2"></div>
+    </div>
+
+    <div id="revealRoundsContainer"></div>
+
+    <div class="card hidden" id="revealEndControls">
+      <button class="btn btn-navy" id="btnNextMatch">同じメンバーでロビーに戻る</button>
+    </div>
+  </section>
+</div>
+
+<!-- マスターパスワードモーダル -->
+<div class="modal-backdrop" id="pwModal">
+  <div class="modal-box">
+    <h2 style="margin:0 0 8px; font-size:1.1rem;">👑 マスター認証</h2>
+    <p class="text-sm text-muted" style="margin:0 0 12px;">マスターパスワードを入力してください。</p>
+    <input type="password" id="inputMasterPw" placeholder="パスワード" style="margin-bottom:12px;">
+    <div style="display:flex; gap:8px;">
+      <button class="btn btn-outline" id="btnCancelPw">キャンセル</button>
+      <button class="btn btn-pink" id="btnConfirmPw">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- ハンバーガーメニュー（ドロワー） -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer-panel" id="drawerPanel">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+    <h2 style="margin:0; font-size:1.1rem;">メニュー &amp; ルール</h2>
+    <button class="btn btn-outline" id="btnCloseDrawer" style="width:auto; padding:6px 12px; font-size:0.82rem;">閉じる</button>
+  </div>
+  <button class="btn btn-navy" id="btnGoHome" style="margin-bottom:16px;">🏠 ホーム画面に戻る</button>
+  <h3 style="margin:0 0 8px; font-size:0.95rem;">📖 ルール説明</h3>
+  <ul class="text-sm" style="padding-left:18px; line-height:1.65; color:#334155;">
+    <li><strong>ヒトトイロ（シンク）</strong>：全15色から除外色を抜いた同じ手札を使います。親はジャンルから連想する言葉を自由に宣言します。</li>
+    <li><strong>ヒトトイロ（セレクト）</strong>：親に2つの具体お題が配られるので、1つ選んで出題します。</li>
+    <li><strong>ヒトトカタチ</strong>：全16種類の形から除外形を抜いた手札を使います。親は2択の具体お題から1つ選びます。</li>
+    <li><strong>更新ボタン</strong>：「↻ 更新」やブラウザ更新を押しても、ホームに戻らず今の部屋のまま最新状態を取得します。</li>
+  </ul>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// Firebase設定（ご自身のquiz-c6e40の値を設定）
+const firebaseConfig = {
+  apiKey: "AIzaSyCvBKFwYfP-xG_HO3pT3xBvFfqswfu2qiM",
+  authDomain: "quiz-c6e40.firebaseapp.com",
+  projectId: "quiz-c6e40",
+  storageBucket: "quiz-c6e40.firebasestorage.app",
+  messagingSenderId: "1032003567250",
+  appId: "1:1032003567250:web:52d6344fafe82756fcb04b"
+};
+
+let db = null;
+try {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.firestore();
+} catch (e) {
+  console.warn("Firebase init error:", e);
+}
+
+const MASTER_PASSWORD = "soeta";
+const SESSION_ROOM_KEY = "iro_active_room";
+const SESSION_PID_KEY = "iro_pid";
+const SESSION_NAME_KEY = "iro_name";
+
+const COLORS_15 = [
+  { id: 'black', label: 'くろ', css: '#111827' },
+  { id: 'gray', label: 'はいいろ', css: '#9ca3af' },
+  { id: 'white', label: 'しろ', css: '#ffffff' },
+  { id: 'red', label: 'あか', css: '#ef4444' },
+  { id: 'pink', label: 'ももいろ', css: '#f472b6' },
+  { id: 'blue', label: 'あお', css: '#2563eb' },
+  { id: 'lightblue', label: 'みずいろ', css: '#38bdf8' },
+  { id: 'brown', label: 'ちゃいろ', css: '#92400e' },
+  { id: 'orange', label: 'だいだい', css: '#f97316' },
+  { id: 'yellow', label: 'きいろ', css: '#facc15' },
+  { id: 'green', label: 'みどり', css: '#15803d' },
+  { id: 'lightgreen', label: 'きみどり', css: '#84cc16' },
+  { id: 'purple', label: 'むらさき', css: '#7e22ce' },
+  { id: 'gold', label: 'きん', css: 'linear-gradient(135deg,#fde047,#b45309,#fef08a)' },
+  { id: 'silver', label: 'ぎん', css: 'linear-gradient(135deg,#f1f5f9,#64748b,#e2e8f0)' }
+];
+
+const SHAPES_16 = [
+  { id: 'circle', label: 'まる', svg: '<circle cx="24" cy="24" r="18" fill="#1e293b"/>' },
+  { id: 'triangle', label: 'さんかく', svg: '<polygon points="24,6 44,40 4,40" fill="#1e293b"/>' },
+  { id: 'square', label: 'しかく', svg: '<rect x="7" y="7" width="34" height="34" rx="2" fill="#1e293b"/>' },
+  { id: 'diamond', label: 'ひしがた', svg: '<polygon points="24,4 42,24 24,44 6,24" fill="#1e293b"/>' },
+  { id: 'star', label: 'ほし', svg: '<polygon points="24,4 30,17 44,18 33,28 36,42 24,35 12,42 15,28 4,18 18,17" fill="#1e293b"/>' },
+  { id: 'heart', label: 'ハート', svg: '<path d="M24 41s-16-9.5-16-20.5A9 9 0 0 1 24 14a9 9 0 0 1 16 6.5C40 31.5 24 41 24 41z" fill="#1e293b"/>' },
+  { id: 'moon', label: 'みかづき', svg: '<path d="M31 6a18 18 0 1 0 11 32A14 14 0 1 1 31 6z" fill="#1e293b"/>' },
+  { id: 'cloud', label: 'くも', svg: '<path d="M13 36h22a9 9 0 0 0 1-17.9A12 12 0 0 0 13 15a9 9 0 0 0 0 21z" fill="#1e293b"/>' },
+  { id: 'drop', label: 'しずく', svg: '<path d="M24 5C14 19 9 25 9 31a15 15 0 0 0 30 0c0-6-5-12-15-26z" fill="#1e293b"/>' },
+  { id: 'arrow', label: 'やじるし', svg: '<path d="M6 18h20V9l16 15-16 15v-9H6z" fill="#1e293b"/>' },
+  { id: 'cross', label: 'じゅうじ', svg: '<path d="M18 6h12v12h12v12H30v12H18V30H6V18h12z" fill="#1e293b"/>' },
+  { id: 'hexagon', label: 'ろっかく', svg: '<polygon points="15,6 33,6 43,24 33,42 15,42 5,24" fill="#1e293b"/>' },
+  { id: 'oval', label: 'だえん', svg: '<ellipse cx="24" cy="24" rx="20" ry="12" fill="#1e293b"/>' },
+  { id: 'arch', label: 'アーチ', svg: '<path d="M6 40V24a18 18 0 0 1 36 0v16h-9V24a9 9 0 0 0-18 0v16z" fill="#1e293b"/>' },
+  { id: 'zigzag', label: 'ギザギザ', svg: '<polyline points="4,30 14,14 24,30 34,14 44,30" fill="none" stroke="#1e293b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>' },
+  { id: 'wave', label: 'なみ', svg: '<path d="M4 26c6-12 14-12 20 0s14 12 20 0" fill="none" stroke="#1e293b" stroke-width="6" stroke-linecap="round"/>' }
+];
+
+let state = {
+  roomCode: null,
+  playerId: localStorage.getItem(SESSION_PID_KEY) || ('p_' + Math.random().toString(36).slice(2, 10)),
+  playerName: localStorage.getItem(SESSION_NAME_KEY) || '',
+  isHost: false,
+  selectedCardId: null,
+  roomData: null,
+  unsubscribe: null,
+  pwAction: null // 'create' | 'rejoin_master'
+};
+localStorage.setItem(SESSION_PID_KEY, state.playerId);
+
+const $ = id => document.getElementById(id);
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1800);
+}
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function genRoomCode4() {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+function getPoolByMode(mode) { return mode === 'katachi' ? SHAPES_16 : COLORS_15; }
+function renderVisual(item, mode, size = 40) {
+  if (mode === 'katachi') {
+    return `<svg viewBox="0 0 48 48" width="${size}" height="${size}">${item.svg}</svg>`;
+  }
+  return `<div class="color-swatch" style="background:${item.css}; width:${size}px; height:${size}px;"></div>`;
+}
+function showScreen(id) {
+  ['screenHome', 'screenLobby', 'screenPlay', 'screenReveal'].forEach(s => {
+    $(s).classList.toggle('hidden', s !== id);
+  });
+}
+function getJoinUrl(code) {
+  const base = location.href.split('?')[0].replace(/index\.html$/, '');
+  return `${base.endsWith('/') ? base : base + '/'}join.html?room=${code}`;
+}
+function persistRoom(code) {
+  if (code) {
+    sessionStorage.setItem(SESSION_ROOM_KEY, code);
+    localStorage.setItem(SESSION_ROOM_KEY, code);
+    const url = new URL(location.href);
+    url.searchParams.set('room', code);
+    history.replaceState(null, '', url.toString());
+  }
+}
+
+// 初期化
+window.addEventListener('DOMContentLoaded', () => {
+  if (state.playerName) $('inputName').value = state.playerName;
+  const savedRoom = (sessionStorage.getItem(SESSION_ROOM_KEY) || localStorage.getItem(SESSION_ROOM_KEY) || '').trim();
+  const urlRoom = new URLSearchParams(location.search).get('room')?.trim();
+
+  if (savedRoom) {
+    $('resumeBox').classList.remove('hidden');
+    $('btnResumeGuest').textContent = `ルーム ${savedRoom} に再度入る`;
+    $('btnResumeGuest').dataset.room = savedRoom;
+    $('btnResumeMaster').dataset.room = savedRoom;
+  }
+  if (urlRoom) {
+    $('inputRoomCode').value = urlRoom;
+    if (db) {
+      db.collection('iro_rooms').doc(urlRoom).get().then(snap => {
+        if (snap.exists) {
+          state.roomCode = urlRoom;
+          subscribeRoom(urlRoom);
+        }
+      }).catch(() => {});
+    }
+  }
+});
+
+// ドロワー・モーダル
+function openDrawer() { $('drawerBackdrop').classList.add('open'); $('drawerPanel').classList.add('open'); }
+function closeDrawer() { $('drawerBackdrop').classList.remove('open'); $('drawerPanel').classList.remove('open'); }
+['btnMenuLobby', 'btnMenuPlay', 'btnMenuReveal'].forEach(id => $(id).addEventListener('click', openDrawer));
+$('btnCloseDrawer').addEventListener('click', closeDrawer);
+$('drawerBackdrop').addEventListener('click', closeDrawer);
+
+$('btnGoHome').addEventListener('click', () => {
+  closeDrawer();
+  if (state.unsubscribe) { state.unsubscribe(); state.unsubscribe = null; }
+  state.roomCode = null;
+  state.roomData = null;
+  const savedRoom = localStorage.getItem(SESSION_ROOM_KEY);
+  if (savedRoom) {
+    $('resumeBox').classList.remove('hidden');
+    $('btnResumeGuest').textContent = `ルーム ${savedRoom} に再度入る`;
+    $('btnResumeGuest').dataset.room = savedRoom;
+    $('btnResumeMaster').dataset.room = savedRoom;
+  }
+  const url = new URL(location.href);
+  url.searchParams.delete('room');
+  history.replaceState(null, '', url.toString());
+  showScreen('screenHome');
+});
+
+async function refreshRoom() {
+  if (!state.roomCode || !db) return;
+  try {
+    const snap = await db.collection('iro_rooms').doc(state.roomCode).get({ source: 'server' });
+    if (snap.exists) {
+      state.roomData = snap.data();
+      state.isHost = (state.roomData.hostId === state.playerId);
+      renderRoom();
+      showToast('最新状態に更新しました');
+    }
+  } catch (e) {
+    showToast('更新に失敗しました');
+  }
+}
+['btnRefreshLobby', 'btnRefreshPlay', 'btnRefreshReveal'].forEach(id => $(id).addEventListener('click', refreshRoom));
+
+// パスワードモーダル
+$('btnOpenCreateModal').addEventListener('click', () => {
+  state.pwAction = 'create';
+  $('inputMasterPw').value = '';
+  $('pwModal').classList.add('open');
+  $('inputMasterPw').focus();
+});
+$('btnResumeMaster').addEventListener('click', () => {
+  state.pwAction = 'rejoin_master';
+  $('inputMasterPw').value = '';
+  $('pwModal').classList.add('open');
+  $('inputMasterPw').focus();
+});
+$('btnCancelPw').addEventListener('click', () => $('pwModal').classList.remove('open'));
+$('btnConfirmPw').addEventListener('click', async () => {
+  const pw = $('inputMasterPw').value.trim();
+  if (pw !== MASTER_PASSWORD) return alert('パスワードが違います');
+  $('pwModal').classList.remove('open');
+  if (state.pwAction === 'create') await createRoomAsMaster();
+  if (state.pwAction === 'rejoin_master') await rejoinRoomAsMaster($('btnResumeMaster').dataset.room);
+});
+
+async function createRoomAsMaster() {
+  const name = $('inputName').value.trim() || 'そえた';
+  if (!db) return alert('Firebase設定が未完了です');
+  state.playerName = name;
+  localStorage.setItem(SESSION_NAME_KEY, name);
+  $('inputName').value = name;
+
+  const code = genRoomCode4();
+  const roomDoc = {
+    code,
+    mode: 'iro_sync',
+    totalRounds: 5,
+    handSize: 10,
+    goalType: 'all',
+    hostId: state.playerId,
+    phase: 'lobby',
+    players: { [state.playerId]: { id: state.playerId, name, joinedAt: Date.now() } },
+    playerOrder: [state.playerId],
+    activeIds: [],
+    excludedIds: [],
+    currentRound: 0,
+    parentIndex: 0,
+    currentGenre: '',
+    topicChoices: [],
+    currentTopic: '',
+    rounds: [],
+    revealedCount: 0,
+    updatedAt: Date.now()
+  };
+
+  try {
+    await db.collection('iro_rooms').doc(code).set(roomDoc);
+    state.roomCode = code;
+    state.isHost = true;
+    persistRoom(code);
+    subscribeRoom(code);
+    showToast(`ルーム ${code} を作成しました`);
+  } catch (e) {
+    alert('部屋作成エラー：' + e.message);
+  }
+}
+
+async function rejoinRoomAsMaster(code) {
+  const name = $('inputName').value.trim() || 'そえた';
+  if (!code || !db) return;
+  state.playerName = name;
+  localStorage.setItem(SESSION_NAME_KEY, name);
+
+  try {
+    const ref = db.collection('iro_rooms').doc(code);
+    const snap = await ref.get();
+    if (!snap.exists) return alert('ルームが見つかりません');
+    const data = snap.data();
+    const order = data.playerOrder || [];
+    const updates = {
+      hostId: state.playerId,
+      [`players.${state.playerId}`]: { id: state.playerId, name, joinedAt: Date.now() },
+      updatedAt: Date.now()
+    };
+    if (!order.includes(state.playerId)) updates.playerOrder = [...order, state.playerId];
+    await ref.update(updates);
+    state.roomCode = code;
+    state.isHost = true;
+    persistRoom(code);
+    subscribeRoom(code);
+    showToast('マスターとして復帰しました');
+  } catch (e) {
+    alert('復帰エラー：' + e.message);
+  }
+}
+
+async function joinRoomByCode(code) {
+  const name = $('inputName').value.trim();
+  if (!name) return alert('ニックネームを入力してください');
+  if (!code) return alert('4桁のルームコードを入力してください');
+  if (!db) return alert('Firebase設定が未完了です');
+
+  state.playerName = name;
+  localStorage.setItem(SESSION_NAME_KEY, name);
+
+  try {
+    const ref = db.collection('iro_rooms').doc(code);
+    const snap = await ref.get();
+    if (!snap.exists) return alert('そのルームコードは見つかりませんでした');
+    const data = snap.data();
+    const order = data.playerOrder || [];
+    const updates = {
+      [`players.${state.playerId}`]: { id: state.playerId, name, joinedAt: Date.now() },
+      updatedAt: Date.now()
+    };
+    if (!order.includes(state.playerId)) updates.playerOrder = [...order, state.playerId];
+    await ref.update(updates);
+    state.roomCode = code;
+    state.isHost = (data.hostId === state.playerId);
+    persistRoom(code);
+    subscribeRoom(code);
+  } catch (e) {
+    alert('入室エラー：' + e.message);
+  }
+}
+
+$('btnJoinRoom').addEventListener('click', () => joinRoomByCode($('inputRoomCode').value.trim()));
+$('btnResumeGuest').addEventListener('click', () => joinRoomByCode($('btnResumeGuest').dataset.room));
+
+function subscribeRoom(code) {
+  if (state.unsubscribe) state.unsubscribe();
+  state.unsubscribe = db.collection('iro_rooms').doc(code).onSnapshot(snap => {
+    if (!snap.exists) return;
+    state.roomData = snap.data();
+    state.isHost = (state.roomData.hostId === state.playerId);
+    renderRoom();
+  });
+}
+
+// ロビー設定の即時反映（マスターのみ）
+['lobbyModeSelect', 'lobbyRoundsSelect', 'lobbyHandSelect', 'lobbyGoalSelect'].forEach(id => {
+  $(id).addEventListener('change', async () => {
+    if (!state.isHost || !state.roomCode) return;
+    await db.collection('iro_rooms').doc(state.roomCode).update({
+      mode: $('lobbyModeSelect').value,
+      totalRounds: parseInt($('lobbyRoundsSelect').value, 10),
+      handSize: parseInt($('lobbyHandSelect').value, 10),
+      goalType: $('lobbyGoalSelect').value,
+      updatedAt: Date.now()
+    });
+  });
+});
+
+function renderRoom() {
+  const r = state.roomData;
+  if (!r) return;
+
+  if (r.phase === 'lobby') {
+    showScreen('screenLobby');
+    $('lobbyRoomCode').textContent = r.code;
+    const joinUrl = getJoinUrl(r.code);
+    $('inviteUrlText').textContent = joinUrl;
+
+    const qrBox = $('qrContainer');
+    qrBox.innerHTML = '';
+    new QRCode(qrBox, { text: joinUrl, width: 112, height: 112 });
+
+    const order = r.playerOrder || Object.keys(r.players || {});
+    $('lobbyPlayerCount').textContent = order.length;
+    const list = $('lobbyPlayerList');
+    list.innerHTML = '';
+    order.forEach(pid => {
+      const p = r.players[pid];
+      if (!p) return;
+      const row = document.createElement('div');
+      row.className = 'member-row';
+      const isMe = pid === state.playerId;
+      row.innerHTML = `
+        <div class="member-name"><span class="member-dot"></span>${p.name}${isMe ? '（あなた）' : ''}</div>
+        ${pid === r.hostId ? '<span class="master-pill">マスター</span>' : ''}
+      `;
+      list.appendChild(row);
+    });
+
+    $('lobbyModeSelect').value = r.mode || 'iro_sync';
+    $('lobbyRoundsSelect').value = String(r.totalRounds || 5);
+    $('lobbyHandSelect').value = String(r.handSize || 10);
+    $('lobbyGoalSelect').value = r.goalType || 'all';
+
+    $('hostSettingsArea').classList.toggle('hidden', !state.isHost);
+    $('guestWaitMsg').classList.toggle('hidden', state.isHost);
+    return;
+  }
+
+  if (r.phase === 'pick_topic' || r.phase === 'select_card') {
+    showScreen('screenPlay');
+    const pool = getPoolByMode(r.mode);
+    const parentId = r.playerOrder[r.parentIndex % r.playerOrder.length];
+    const parentName = r.players[parentId]?.name || '-';
+    const isParent = (parentId === state.playerId);
+
+    $('playRoomCode').textContent = r.code;
+    $('playTopPhase').textContent = `第${r.currentRound}問 / ${r.totalRounds} ・ 親：${parentName}`;
+
+    const exBox = $('playExcludedList');
+    exBox.innerHTML = '';
+    if (!r.excludedIds || r.excludedIds.length === 0) {
+      exBox.innerHTML = '<span class="text-sm text-muted">除外なし</span>';
+    } else {
+      r.excludedIds.forEach(id => {
+        const item = pool.find(x => x.id === id);
+        if (!item) return;
+        const chip = document.createElement('span');
+        chip.className = 'excluded-chip';
+        chip.innerHTML = r.mode === 'katachi'
+          ? `${renderVisual(item, 'katachi', 14)} ${item.label}`
+          : `<span class="excluded-dot" style="background:${item.css};"></span>${item.label}`;
+        exBox.appendChild(chip);
+      });
+    }
+
+    if (r.phase === 'pick_topic') {
+      $('areaCardSelect').classList.add('hidden');
+      $('cardParentPick').classList.toggle('hidden', !isParent);
+      $('cardWaitTopic').classList.toggle('hidden', isParent);
+      $('waitParentName').textContent = parentName;
+
+      if (isParent) {
+        if (r.mode === 'iro_sync') {
+          $('parentSyncUI').classList.remove('hidden');
+          $('parentChoiceUI').classList.add('hidden');
+          $('syncGenreText').textContent = r.currentGenre || '-';
+        } else {
+          $('parentSyncUI').classList.add('hidden');
+          $('parentChoiceUI').classList.remove('hidden');
+          const box = $('parentChoiceButtons');
+          box.innerHTML = '';
+          (r.topicChoices || []).forEach(word => {
+            const btn = document.createElement('button');
+            btn.className = 'btn btn-pink';
+            btn.textContent = `「${word}」を出題する`;
+            btn.onclick = () => submitTopic(word);
+            box.appendChild(btn);
+          });
+        }
+      }
+      return;
+    }
+
+    $('cardParentPick').classList.add('hidden');
+    $('cardWaitTopic').classList.add('hidden');
+    $('areaCardSelect').classList.remove('hidden');
+    $('currentTopicSub').textContent = r.mode === 'iro_sync' ? `ジャンル：${r.currentGenre}` : `第${r.currentRound}問のお題`;
+    $('currentTopicMain').textContent = r.currentTopic;
+
+    const usedIds = new Set();
+    (r.rounds || []).forEach(rd => {
+      if (rd.round < r.currentRound && rd.submissions && rd.submissions[state.playerId]) {
+        usedIds.add(rd.submissions[state.playerId]);
+      }
+    });
+    const currentRoundObj = (r.rounds || []).find(rd => rd.round === r.currentRound);
+    const mySubmitted = currentRoundObj?.submissions?.[state.playerId] || null;
+
+    $('submitStatusBadge').textContent = mySubmitted ? '提出済み' : '未提出';
+    $('submitStatusBadge').className = 'badge ' + (mySubmitted ? 'badge-green' : 'badge-red');
+
+    const grid = $('playHandGrid');
+    grid.innerHTML = '';
+    (r.activeIds || []).forEach(id => {
+      const item = pool.find(x => x.id === id);
+      if (!item) return;
+      const btn = document.createElement('div');
+      const isUsed = usedIds.has(id);
+      const isSelected = (mySubmitted === id) || (!mySubmitted && state.selectedCardId === id);
+      btn.className = 'choice-card' + (isUsed ? ' used' : '') + (isSelected ? ' selected' : '');
+      btn.innerHTML = `${renderVisual(item, r.mode, 38)}<div class="choice-label">${item.label}</div>`;
+      if (!isUsed && !mySubmitted) {
+        btn.onclick = () => {
+          state.selectedCardId = id;
+          $('btnSubmitCard').disabled = false;
+          renderRoom();
+        };
+      }
+      grid.appendChild(btn);
+    });
+
+    $('btnSubmitCard').disabled = Boolean(mySubmitted || !state.selectedCardId);
+    $('btnSubmitCard').textContent = mySubmitted ? '提出済み（待機中…）' : 'このカードで決定';
+
+    const subList = $('playSubmitList');
+    subList.innerHTML = '';
+    r.playerOrder.forEach(pid => {
+      const p = r.players[pid];
+      if (!p) return;
+      const done = Boolean(currentRoundObj?.submissions?.[pid]);
+      const row = document.createElement('div');
+      row.className = 'member-row';
+      row.style.padding = '8px 12px';
+      row.innerHTML = `
+        <div class="member-name"><span class="member-dot ${done ? 'done' : ''}"></span>${p.name}</div>
+        <span class="badge ${done ? 'badge-green' : 'badge-red'}">${done ? '済' : '選択中'}</span>
+      `;
+      subList.appendChild(row);
+    });
+    return;
+  }
+
+  if (r.phase === 'reveal') {
+    showScreen('screenReveal');
+    $('revealRoomCode').textContent = r.code;
+    const pool = getPoolByMode(r.mode);
+    const revealedCount = r.revealedCount || 0;
+    const rounds = r.rounds || [];
+
+    $('revealHostControls').classList.toggle('hidden', !state.isHost || revealedCount >= rounds.length);
+    $('revealEndControls').classList.toggle('hidden', !state.isHost || revealedCount < rounds.length);
+
+    let matchCount = 0;
+    const box = $('revealRoundsContainer');
+    box.innerHTML = '';
+
+    for (let i = 0; i < revealedCount; i++) {
+      const rd = rounds[i];
+      if (!rd) continue;
+      const subs = rd.submissions || {};
+      const values = r.playerOrder.map(pid => subs[pid]).filter(Boolean);
+      const isMatch = values.length > 0 && values.every(v => v === values[0]);
+      if (isMatch) matchCount++;
+
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>第${rd.round}問：${rd.topic}</strong>
+          <span class="badge ${isMatch ? 'badge-green' : 'badge-red'}">${isMatch ? '🎉 一致！' : '💥 不一致'}</span>
+        </div>
+        <div class="reveal-row">
+          ${r.playerOrder.map(pid => {
+            const p = r.players[pid];
+            const item = pool.find(x => x.id === subs[pid]);
+            if (!p || !item) return '';
+            return `
+              <div class="reveal-item">
+                <div class="reveal-name">${p.name}</div>
+                <div style="display:flex; justify-content:center;">${renderVisual(item, r.mode, 34)}</div>
+                <div class="choice-label mt-2">${item.label}</div>
+              </div>`;
+          }).join('')}
+        </div>`;
+      box.appendChild(card);
+    }
+
+    if (revealedCount >= rounds.length) {
+      const allowMiss = r.goalType === 'minus1' ? 1 : r.goalType === 'minus2' ? 2 : 0;
+      const clear = matchCount >= (rounds.length - allowMiss);
+      $('revealSummaryBadge').innerHTML = `<span class="badge ${clear ? 'badge-green' : 'badge-blue'}" style="font-size:0.92rem; padding:6px 14px;">結果：${matchCount} / ${rounds.length} 問一致 ${clear ? '🏆 クリア！' : ''}</span>`;
+    } else {
+      $('revealSummaryBadge').innerHTML = '';
+    }
+  }
+}
+
+$('btnCopyUrl').addEventListener('click', () => {
+  navigator.clipboard.writeText($('inviteUrlText').textContent);
+  showToast('招待URLをコピーしました');
+});
+$('btnShareLine').addEventListener('click', () => {
+  const url = encodeURIComponent($('inviteUrlText').textContent);
+  const text = encodeURIComponent(`ヒトトイロ・ヒトトカタチで遊ぼう！\nルームコード：${state.roomCode}\n`);
+  window.open(`https://line.me/R/msg/text/?${text}${url}`, '_blank');
+});
+
+function pickTopicData(mode) {
+  if (mode === 'iro_sync') {
+    const list = window.GAME_TOPICS.SYNC_GENRES;
+    return { genre: list[Math.floor(Math.random() * list.length)], choices: [] };
+  }
+  const source = mode === 'katachi' ? window.GAME_TOPICS.SHAPE_TOPICS : window.GAME_TOPICS.SELECT_TOPICS;
+  return { genre: '', choices: shuffle(source).slice(0, 2) };
+}
+
+$('btnStartGame').addEventListener('click', async () => {
+  const r = state.roomData;
+  if (!r || !state.isHost) return;
+  const pool = getPoolByMode(r.mode);
+  const shuffled = shuffle(pool);
+  const limit = Math.min(r.handSize, pool.length);
+  const t = pickTopicData(r.mode);
+  await db.collection('iro_rooms').doc(r.code).update({
+    phase: 'pick_topic',
+    activeIds: shuffled.slice(0, limit).map(x => x.id),
+    excludedIds: shuffled.slice(limit).map(x => x.id),
+    currentRound: 1,
+    parentIndex: 0,
+    currentGenre: t.genre,
+    topicChoices: t.choices,
+    currentTopic: '',
+    rounds: [],
+    revealedCount: 0,
+    updatedAt: Date.now()
+  });
+});
+
+$('btnRedrawGenre').addEventListener('click', async () => {
+  const t = pickTopicData('iro_sync');
+  await db.collection('iro_rooms').doc(state.roomCode).update({ currentGenre: t.genre, updatedAt: Date.now() });
+});
+$('btnRedrawChoices').addEventListener('click', async () => {
+  const t = pickTopicData(state.roomData.mode);
+  await db.collection('iro_rooms').doc(state.roomCode).update({ topicChoices: t.choices, updatedAt: Date.now() });
+});
+$('btnSubmitSyncTopic').addEventListener('click', () => {
+  const val = $('inputSyncTopic').value.trim();
+  if (!val) return alert('連想した言葉を入力してください');
+  submitTopic(val);
+});
+
+async function submitTopic(topic) {
+  const r = state.roomData;
+  const parentId = r.playerOrder[r.parentIndex % r.playerOrder.length];
+  const newRounds = [...(r.rounds || []), { round: r.currentRound, parentId, topic, submissions: {} }];
+  state.selectedCardId = null;
+  $('inputSyncTopic').value = '';
+  await db.collection('iro_rooms').doc(r.code).update({
+    phase: 'select_card',
+    currentTopic: topic,
+    rounds: newRounds,
+    updatedAt: Date.now()
+  });
+}
+
+$('btnSubmitCard').addEventListener('click', async () => {
+  const r = state.roomData;
+  if (!r || !state.selectedCardId) return;
+  const ref = db.collection('iro_rooms').doc(r.code);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    const data = snap.data();
+    const rounds = [...(data.rounds || [])];
+    const idx = rounds.findIndex(x => x.round === data.currentRound);
+    if (idx === -1) return;
+    rounds[idx].submissions = rounds[idx].submissions || {};
+    rounds[idx].submissions[state.playerId] = state.selectedCardId;
+    const allDone = data.playerOrder.every(pid => Boolean(rounds[idx].submissions[pid]));
+    if (!allDone) {
+      tx.update(ref, { rounds, updatedAt: Date.now() });
+    } else if (data.currentRound >= data.totalRounds) {
+      tx.update(ref, { rounds, phase: 'reveal', revealedCount: 0, updatedAt: Date.now() });
+    } else {
+      const t = pickTopicData(data.mode);
+      tx.update(ref, {
+        rounds,
+        phase: 'pick_topic',
+        currentRound: data.currentRound + 1,
+        parentIndex: data.parentIndex + 1,
+        currentGenre: t.genre,
+        topicChoices: t.choices,
+        currentTopic: '',
+        updatedAt: Date.now()
+      });
+    }
+  });
+  state.selectedCardId = null;
+});
+
+$('btnRevealNext').addEventListener('click', async () => {
+  const r = state.roomData;
+  if (!r || !state.isHost) return;
+  await db.collection('iro_rooms').doc(r.code).update({
+    revealedCount: Math.min((r.revealedCount || 0) + 1, r.rounds.length),
+    updatedAt: Date.now()
+  });
+});
+$('btnNextMatch').addEventListener('click', async () => {
+  if (!state.isHost) return;
+  await db.collection('iro_rooms').doc(state.roomCode).update({
+    phase: 'lobby',
+    currentRound: 0,
+    rounds: [],
+    revealedCount: 0,
+    updatedAt: Date.now()
+  });
+});
+</script>
+</body>
+</html>
