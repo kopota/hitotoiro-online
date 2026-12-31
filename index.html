@@ -645,6 +645,15 @@
       <p class="text-sm text-muted" style="margin:0;">決まったら自動で表示されます。</p>
     </div>
 
+    <!-- お題選び中の手札プレビュー（親・子共通） -->
+    <div class="card hidden" id="cardRemainingHand">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong style="font-size:0.95rem;">🎨 あなたの手札（残り <span id="remainingCount">0</span> 枚）</strong>
+        <span class="badge badge-blue">確認用</span>
+      </div>
+      <div class="hand-grid" id="previewHandGrid"></div>
+    </div>
+
     <!-- カード選択 -->
     <div id="areaCardSelect" class="hidden">
       <div class="topic-banner">
@@ -1171,10 +1180,38 @@ function renderRoom() {
           });
         }
       }
+
+      // 自分の使用済みカードを抽出
+      const usedIds = new Set();
+      (r.rounds || []).forEach(rd => {
+        if (rd.round < r.currentRound && rd.submissions && rd.submissions[state.playerId]) {
+          usedIds.add(rd.submissions[state.playerId]);
+        }
+      });
+
+      const activeIds = r.activeIds || [];
+      const remainCount = activeIds.filter(id => !usedIds.has(id)).length;
+      $('remainingCount').textContent = remainCount;
+
+      const previewGrid = $('previewHandGrid');
+      previewGrid.innerHTML = '';
+      activeIds.forEach(id => {
+        const item = pool.find(x => x.id === id);
+        if (!item) return;
+        const div = document.createElement('div');
+        const isUsed = usedIds.has(id);
+        div.className = 'choice-card' + (isUsed ? ' used' : '');
+        div.style.cursor = 'default';
+        div.innerHTML = `${renderVisual(item, r.mode, 34)}<div class="choice-label">${item.label}</div>`;
+        previewGrid.appendChild(div);
+      });
+
+      $('cardRemainingHand').classList.remove('hidden');
       return;
     }
 
     $('cardParentPick').classList.add('hidden');
+    $('cardRemainingHand').classList.add('hidden');
     $('cardWaitTopic').classList.add('hidden');
     $('areaCardSelect').classList.remove('hidden');
     $('currentTopicSub').textContent = r.mode === 'iro_sync' ? `ジャンル：${r.currentGenre}` : `第${r.currentRound}問のお題`;
