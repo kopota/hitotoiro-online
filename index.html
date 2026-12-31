@@ -547,7 +547,10 @@
     </div>
 
     <div class="card">
-      <h2 style="font-size:1.08rem; margin:0 0 12px;">参加メンバー（<span id="lobbyPlayerCount">0</span>人）</h2>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h2 style="font-size:1.08rem; margin:0;">参加メンバー（<span id="lobbyPlayerCount">0</span>人）</h2>
+        <button class="btn btn-outline hidden" id="btnShuffleOrder" style="width:auto; padding:6px 12px; font-size:0.8rem;">🔀 順番をシャッフル</button>
+      </div>
       <div id="lobbyPlayerList"></div>
 
       <div id="hostSettingsArea">
@@ -627,15 +630,11 @@
           <div class="main" id="syncGenreText">-</div>
         </div>
         <input type="text" id="inputSyncTopic" placeholder="連想する言葉を宣言（入力）" style="margin-bottom:10px;">
-        <div style="display:flex; gap:8px;">
-          <button class="btn btn-outline" id="btnRedrawGenre">引き直し</button>
-          <button class="btn btn-pink" id="btnSubmitSyncTopic">出題する</button>
-        </div>
+        <button class="btn btn-pink" id="btnSubmitSyncTopic">出題する</button>
       </div>
       <div id="parentChoiceUI" class="hidden">
-        <p class="text-sm text-muted" style="margin:0 0 10px;">候補から1つ選んで出題してください。</p>
+        <p class="text-sm text-muted" style="margin:0 0 10px;">3つの候補から1つ選んで出題してください。</p>
         <div id="parentChoiceButtons" style="display:grid; gap:10px;"></div>
-        <button class="btn btn-outline mt-3" id="btnRedrawChoices">お題を引き直す</button>
       </div>
     </div>
 
@@ -977,6 +976,7 @@ async function createRoomAsMaster() {
     parentIndex: 0,
     currentGenre: '',
     topicChoices: [],
+    usedTopics: [],
     currentTopic: '',
     rounds: [],
     revealedCount: 0,
@@ -1105,19 +1105,20 @@ function renderRoom() {
     $('lobbyPlayerCount').textContent = order.length;
     const list = $('lobbyPlayerList');
     list.innerHTML = '';
-    order.forEach(pid => {
+    order.forEach((pid, idx) => {
       const p = r.players[pid];
       if (!p) return;
       const row = document.createElement('div');
       row.className = 'member-row';
       const isMe = pid === state.playerId;
       row.innerHTML = `
-        <div class="member-name"><span class="member-dot"></span>${p.name}${isMe ? '（あなた）' : ''}</div>
+        <div class="member-name"><span class="member-dot"></span><span style="color:#64748b; font-size:0.82rem; margin-right:2px;">${idx + 1}.</span>${p.name}${isMe ? '（あなた）' : ''}</div>
         ${pid === r.hostId ? '<span class="master-pill">マスター</span>' : ''}
       `;
       list.appendChild(row);
     });
 
+    $('btnShuffleOrder').classList.toggle('hidden', !state.isHost || order.length < 2);
     $('lobbyModeSelect').value = r.mode || 'iro_sync';
     $('lobbyRoundsSelect').value = String(r.totalRounds || 5);
     $('lobbyHandSelect').value = String(r.handSize || 10);
@@ -1236,10 +1237,10 @@ function renderRoom() {
       if (!item) return;
       const btn = document.createElement('div');
       const isUsed = usedIds.has(id);
-      const isSelected = (mySubmitted === id) || (!mySubmitted && state.selectedCardId === id);
+      const isSelected = state.selectedCardId ? (state.selectedCardId === id) : (mySubmitted === id);
       btn.className = 'choice-card' + (isUsed ? ' used' : '') + (isSelected ? ' selected' : '');
       btn.innerHTML = `${renderVisual(item, r.mode, 38)}<div class="choice-label">${item.label}</div>`;
-      if (!isUsed && !mySubmitted) {
+      if (!isUsed) {
         btn.onclick = () => {
           state.selectedCardId = id;
           $('btnSubmitCard').disabled = false;
@@ -1249,8 +1250,9 @@ function renderRoom() {
       grid.appendChild(btn);
     });
 
-    $('btnSubmitCard').disabled = Boolean(mySubmitted || !state.selectedCardId);
-    $('btnSubmitCard').textContent = mySubmitted ? '提出済み（待機中…）' : 'このカードで決定';
+    const isChanging = Boolean(mySubmitted && state.selectedCardId && state.selectedCardId !== mySubmitted);
+    $('btnSubmitCard').disabled = Boolean(!state.selectedCardId || (mySubmitted && !isChanging));
+    $('btnSubmitCard').textContent = isChanging ? 'このカードに変更して提出し直す' : mySubmitted ? '提出済み（別のカードをタップで変更可）' : 'このカードで決定';
 
     const subList = $('playSubmitList');
     subList.innerHTML = '';
@@ -1335,14 +1337,29 @@ $('btnShareLine').addEventListener('click', () => {
   window.open(`https://line.me/R/msg/text/?${text}${url}`, '_blank');
 });
 
-function pickTopicData(mode) {
+function pickTopicData(mode, usedTopics = []) {
+  const usedSet = new Set(usedTopics);
   if (mode === 'iro_sync') {
-    const list = window.GAME_TOPICS.SYNC_GENRES;
-    return { genre: list[Math.floor(Math.random() * list.length)], choices: [] };
+    const all = window.GAME_TOPICS.SYNC_GENRES || [];
+    let available = all.filter(g => !usedSet.has(g));
+    if (available.length === 0) available = [...all];
+    const genre = available[Math.floor(Math.random() * available.length)];
+    return { genre, choices: [], picked: [genre] };
   }
-  const source = mode === 'katachi' ? window.GAME_TOPICS.SHAPE_TOPICS : window.GAME_TOPICS.SELECT_TOPICS;
-  return { genre: '', choices: shuffle(source).slice(0, 2) };
+  const all = mode === 'katachi' ? (window.GAME_TOPICS.SHAPE_TOPICS || []) : (window.GAME_TOPICS.SELECT_TOPICS || []);
+  let available = all.filter(w => !usedSet.has(w));
+  if (available.length < 3) available = [...all];
+  const choices = shuffle(available).slice(0, 3);
+  return { genre: '', choices, picked: choices };
 }
+
+$('btnShuffleOrder').addEventListener('click', async () => {
+  const r = state.roomData;
+  if (!r || !state.isHost || !state.roomCode) return;
+  const newOrder = shuffle(r.playerOrder || Object.keys(r.players || {}));
+  await db.collection('iro_rooms').doc(state.roomCode).update({ playerOrder: newOrder, updatedAt: Date.now() });
+  showToast('親の順番をシャッフルしました');
+});
 
 $('btnStartGame').addEventListener('click', async () => {
   const r = state.roomData;
@@ -1350,15 +1367,19 @@ $('btnStartGame').addEventListener('click', async () => {
   const pool = getPoolByMode(r.mode);
   const shuffled = shuffle(pool);
   const limit = Math.min(r.handSize, pool.length);
-  const t = pickTopicData(r.mode);
+  const prevUsed = r.usedTopics || [];
+  const t = pickTopicData(r.mode, prevUsed);
+  const shuffledOrder = shuffle(r.playerOrder || Object.keys(r.players || {}));
   await db.collection('iro_rooms').doc(r.code).update({
     phase: 'pick_topic',
+    playerOrder: shuffledOrder,
     activeIds: shuffled.slice(0, limit).map(x => x.id),
     excludedIds: shuffled.slice(limit).map(x => x.id),
     currentRound: 1,
     parentIndex: 0,
     currentGenre: t.genre,
     topicChoices: t.choices,
+    usedTopics: [...prevUsed, ...t.picked],
     currentTopic: '',
     rounds: [],
     revealedCount: 0,
@@ -1366,14 +1387,6 @@ $('btnStartGame').addEventListener('click', async () => {
   });
 });
 
-$('btnRedrawGenre').addEventListener('click', async () => {
-  const t = pickTopicData('iro_sync');
-  await db.collection('iro_rooms').doc(state.roomCode).update({ currentGenre: t.genre, updatedAt: Date.now() });
-});
-$('btnRedrawChoices').addEventListener('click', async () => {
-  const t = pickTopicData(state.roomData.mode);
-  await db.collection('iro_rooms').doc(state.roomCode).update({ topicChoices: t.choices, updatedAt: Date.now() });
-});
 $('btnSubmitSyncTopic').addEventListener('click', () => {
   const val = $('inputSyncTopic').value.trim();
   if (!val) return alert('連想した言葉を入力してください');
@@ -1412,7 +1425,8 @@ $('btnSubmitCard').addEventListener('click', async () => {
     } else if (data.currentRound >= data.totalRounds) {
       tx.update(ref, { rounds, phase: 'reveal', revealedCount: 0, updatedAt: Date.now() });
     } else {
-      const t = pickTopicData(data.mode);
+      const prevUsed = data.usedTopics || [];
+      const t = pickTopicData(data.mode, prevUsed);
       tx.update(ref, {
         rounds,
         phase: 'pick_topic',
@@ -1420,6 +1434,7 @@ $('btnSubmitCard').addEventListener('click', async () => {
         parentIndex: data.parentIndex + 1,
         currentGenre: t.genre,
         topicChoices: t.choices,
+        usedTopics: [...prevUsed, ...t.picked],
         currentTopic: '',
         updatedAt: Date.now()
       });
